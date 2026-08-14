@@ -192,6 +192,7 @@ export default function RescisaoCalculator() {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [paymentIntentId, setPaymentIntentId] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
 
   // Cobre redirects de 3DS/autenticação: o Stripe volta para a página com
   // ?payment_intent=pi_xxx — mostramos o estado de sucesso com link ao
@@ -266,6 +267,7 @@ export default function RescisaoCalculator() {
   const avisoAplicavel = motivo === "sem_justa_causa";
 
   async function initiateCheckout() {
+    if (!email.trim()) return;
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
@@ -273,6 +275,9 @@ export default function RescisaoCalculator() {
         body: JSON.stringify({
           product: "rescisao-pdf",
           embedded: true,
+          // Email do cliente — gravado nas metadata do PaymentIntent para
+          // entrega do link do relatório por e-mail (Brevo).
+          email,
           // Inputs do cálculo — gravados nas metadata do PaymentIntent para
           // recomputar o relatório em /api/rescisao/get-report.
           salario,
@@ -837,9 +842,28 @@ export default function RescisaoCalculator() {
                 />
               ) : (
                 <>
+                  <div className="flex flex-col gap-1.5 mb-3">
+                    <label
+                      htmlFor="email"
+                      className="text-sm font-medium text-brand-100"
+                    >
+                      Seu email para receber o documento
+                    </label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      value={email}
+                      placeholder="voce@email.com"
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      className="w-full rounded-lg border border-white/20 bg-white/10 px-3.5 py-2.5 text-white placeholder:text-brand-100/40 outline-none transition focus:border-brand-300 focus:bg-white/15 focus:ring-2 focus:ring-brand-300/30"
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={initiateCheckout}
+                    disabled={!email.trim()}
                     className="w-full rounded-lg bg-brand-400 hover:bg-brand-300 disabled:opacity-60 disabled:cursor-not-allowed text-brand-950 font-bold text-base py-3.5 transition-colors"
                   >
                     Baixar PDF completo — R$14,90

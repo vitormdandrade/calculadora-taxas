@@ -48,6 +48,7 @@ const SECTION_ORDER = ["Locador", "Locatário", "Imóvel", "Termos", "Cláusulas
 
 export default function ContratoAluguelPage() {
   const [values, setValues] = useState<ContratoAluguelData>(INITIAL_VALUES);
+  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agreedToDisclaimer, setAgreedToDisclaimer] = useState(false);
@@ -90,6 +91,7 @@ export default function ContratoAluguelPage() {
         body: JSON.stringify({
           product: "contrato-aluguel",
           embedded: true,
+          email,
           ...values,
         }),
       });
@@ -334,6 +336,27 @@ export default function ContratoAluguelPage() {
                 </fieldset>
               );
             })}
+          </div>
+
+          {/* Email para receber o documento por e-mail */}
+          <div className="mt-6 flex flex-col gap-1.5">
+            <label
+              htmlFor="email"
+              className="text-sm font-medium text-slate-700"
+            >
+              Seu email para receber o documento
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              value={email}
+              placeholder="voce@email.com"
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              disabled={loading}
+              className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/30 disabled:opacity-60"
+            />
           </div>
 
           {error && (

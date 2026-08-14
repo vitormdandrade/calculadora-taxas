@@ -122,6 +122,12 @@ export async function POST(req: Request) {
       }
     }
 
+    // Store customer email for deliverable-link delivery (Brevo). Applies to
+    // ALL products (including modo-pro) when the form captured an email.
+    if (typeof body.email === "string" && body.email.trim()) {
+      metadata.email = body.email.trim().slice(0, 120);
+    }
+
     // ── Embedded mode: return PaymentIntent clientSecret ──
     if (body.embedded) {
       const paymentIntent = await stripe.paymentIntents.create({

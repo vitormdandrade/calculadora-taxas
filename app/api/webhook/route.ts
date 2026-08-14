@@ -1,6 +1,26 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
+import { sendDeliverableEmail } from "@/lib/brevo";
+
+/** PT-BR email body with the deliverable link + forever-valid note. */
+function deliverableHtmlContent(productName: string, link: string): string {
+  return `
+  <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0f172a;">
+    <h2 style="margin:0 0 16px;">Seu documento está pronto! ✅</h2>
+    <p>Olá! O seu <strong>${productName}</strong> foi gerado com sucesso após a confirmação do pagamento.</p>
+    <p style="margin:24px 0;">
+      <a href="${link}" style="background:#0f172a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">Acessar meu documento</a>
+    </p>
+    <p style="font-size:14px;color:#64748b;">
+      Este link permanece válido para sempre — você pode acessar o documento a qualquer momento,
+      mesmo depois de fechar o navegador.
+    </p>
+    <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
+    <p style="font-size:12px;color:#94a3b8;">ResolveKit — Gerado automaticamente. Não responda a este e-mail.</p>
+  </div>
+  `;
+}
 
 export async function POST(req: Request) {
   const signature = req.headers.get("stripe-signature");
@@ -87,6 +107,80 @@ export async function POST(req: Request) {
       console.log(
         `[webhook] Invoice payment failed: invoice=${invoice.id} subscription=${invoice.subscription}`
       );
+      break;
+    }
+
+    // ── Embedded checkout payments (PaymentIntent-driven) ──
+    // Deliver the purchased document link by email so closing the browser
+    // never loses the purchase. Never throws — the webhook must return 200.
+    case "payment_intent.succeeded": {
+      try {
+        const paymentIntent = event.data.object as Stripe.PaymentIntent;
+        const metadata = paymentIntent.metadata ?? {};
+        const email = metadata.email;
+
+        if (!email) {
+          console.log(
+            `[webhook] payment_intent.succeeded: no email metadata — skipping delivery (pi=${paymentIntent.id})`
+          );
+          break;
+        }
+
+        const id = paymentIntent.id;
+        const origin =
+          process.env.NEXT_PUBLIC_SITE_URL ?? "https://resolvekit.com.br";
+
+        let link: string | null = null;
+        let productName = "";
+
+        switch (metadata.product) {
+          case "cobranca":
+            link = `${origin}/api/cobranca/get-letter?payment_intent=${id}`;
+            productName = "Carta de Cobrança — ResolveKit";
+            break;
+          case "contrato-freela":
+            link = `${origin}/api/contrato-freela/get-contract?payment_intent=${id}`;
+            productName = "Contrato de Prestação de Serviço";
+            break;
+          case "contrato-aluguel":
+            link = `${origin}/api/contrato-aluguel/get-contract?payment_intent=${id}`;
+            productName = "Contrato de Locação Residencial";
+            break;
+          case "rescisao-pdf":
+            link = `${origin}/api/rescisao/get-report?payment_intent=${id}`;
+            productName = "Relatório PDF — Rescisão Trabalhista";
+            break;
+          default:
+            // modo-pro or unknown/missing product — skip silently
+            console.log(
+              `[webhook] payment_intent.succeeded: no deliverable for product=${metadata.product ?? "(none)"} (pi=${id})`
+            );
+            break;
+        }
+
+        if (!link) break;
+
+        const sent = await sendDeliverableEmail({
+          to: email,
+          productName,
+          link,
+          subject: "Seu documento está pronto — ResolveKit",
+          htmlContent: deliverableHtmlContent(productName, link),
+        });
+
+        if (sent) {
+          console.log(
+            `[webhook] Deliverable email sent: pi=${id} product=${metadata.product} to=${email}`
+          );
+        } else {
+          console.error(
+            `[webhook] Deliverable email FAILED: pi=${id} product=${metadata.product} to=${email}`
+          );
+        }
+      } catch (err) {
+        // Never let email delivery break the webhook (must return 200).
+        console.error("[webhook] payment_intent.succeeded handling error", err);
+      }
       break;
     }
   }
