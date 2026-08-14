@@ -3,12 +3,19 @@ import {
   getStripe,
   PRO_PRICE_CENTS,
   RESCISAO_PDF_PRICE_CENTS,
+  COBRANCA_PRICE_CENTS,
+  CONTRATO_ALUGUEL_PRICE_CENTS,
+  CONTRATO_FREELA_PRICE_CENTS,
 } from "@/lib/stripe";
+import { getFieldKeys } from "@/lib/cobranca-letter";
+import type { TemplateId } from "@/lib/cobranca-templates";
 
 interface CheckoutBody {
   product?: string;
   embedded?: boolean;
-  amount?: number; // optional override for payment intent amount
+  amount?: number;
+  template?: string;
+  [key: string]: unknown;
 }
 
 export async function POST(req: Request) {
@@ -27,17 +34,93 @@ export async function POST(req: Request) {
     }
 
     const isRescisao = body.product === "rescisao-pdf";
-    const unitAmount = isRescisao ? RESCISAO_PDF_PRICE_CENTS : body.amount ?? PRO_PRICE_CENTS;
+    const isCobranca = body.product === "cobranca";
+    const isContratoAluguel = body.product === "contrato-aluguel";
+    const isContratoFreela = body.product === "contrato-freela";
+    const unitAmount = isRescisao
+      ? RESCISAO_PDF_PRICE_CENTS
+      : isCobranca
+        ? (body.amount ?? COBRANCA_PRICE_CENTS)
+        : isContratoAluguel
+          ? CONTRATO_ALUGUEL_PRICE_CENTS
+          : isContratoFreela
+            ? CONTRATO_FREELA_PRICE_CENTS
+            : (body.amount ?? PRO_PRICE_CENTS);
     const productName = isRescisao
       ? "Relatório PDF — Rescisão Trabalhista"
-      : "Modo Pro — Calculadora de Taxas";
+      : isCobranca
+        ? "Carta de Cobrança — ResolveKit"
+        : isContratoAluguel
+          ? "Contrato de Locação Residencial"
+          : isContratoFreela
+            ? "Contrato de Prestação de Serviço"
+            : "Modo Pro — Calculadora de Taxas";
     const productDesc = isRescisao
       ? "Relatório completo com memória de cálculo das verbas rescisórias, direitos detalhados e orientações. Estimativa educacional baseada na CLT."
-      : "Cálculo em lote via CSV, comparação entre Shopee, Mercado Livre, Amazon e Magalu, planilha de análise e ponto de equilíbrio. Pagamento único.";
+      : isCobranca
+        ? "Modelo de documento formal para cobrança extrajudicial. Personalizado com seus dados."
+        : isContratoAluguel
+          ? "Contrato de locação de imóvel personalizado com 9 cláusulas. Baseado na Lei do Inquilinato (Lei nº 8.245/91). Pagamento único."
+          : isContratoFreela
+            ? "Contrato de prestação de serviços personalizado. Baseado nos artigos 593 a 609 do Código Civil Brasileiro. Pagamento único."
+            : "Cálculo em lote via CSV, comparação entre Shopee, Mercado Livre, Amazon e Magalu, planilha de análise e ponto de equilíbrio. Pagamento único.";
 
-    const metadata: Record<string, string> = {
-      product: isRescisao ? "rescisao-pdf" : "modo-pro",
-    };
+    const metadata: Record<string, string> = isCobranca
+      ? { product: "cobranca" }
+      : isContratoAluguel
+        ? { product: "contrato-aluguel" }
+        : isContratoFreela
+          ? { product: "contrato-freela" }
+          : { product: isRescisao ? "rescisao-pdf" : "modo-pro" };
+
+    // For cobranca, store all form fields in metadata for letter generation
+    if (isCobranca) {
+      const templateId = (typeof body.template === "string" ? body.template : "carta-cobranca") as TemplateId;
+      metadata.template = templateId.slice(0, 480);
+      const fieldKeys = getFieldKeys(templateId);
+      for (const key of fieldKeys) {
+        const val = body[key];
+        if (typeof val === "string" && val.trim()) {
+          metadata[key] = val.trim().slice(0, 480);
+        }
+      }
+    }
+
+    // For contrato-aluguel, store all form fields in metadata
+    if (isContratoAluguel) {
+      const contractFields = [
+        "locadorNome", "locadorCpf", "locadorEndereco",
+        "locatarioNome", "locatarioCpf", "locatarioEstadoCivil",
+        "imovelEndereco", "imovelTipo",
+        "valorAluguel", "vencimentoDia", "prazoMeses", "indiceReajuste",
+        "multaAtraso", "garantia",
+      ];
+      for (const key of contractFields) {
+        const val = body[key];
+        if (typeof val === "string" && val.trim()) {
+          metadata[key] = val.trim().slice(0, 480);
+        }
+      }
+    }
+
+    // For contrato-freela, store all form fields in metadata for contract generation
+    if (isContratoFreela) {
+      const contractFields = [
+        "serviceType",
+        "contractorName", "contractorDocument", "contractorAddress", "contractorEmail",
+        "clientName", "clientDocument", "clientAddress", "clientEmail",
+        "serviceDescription", "deliveryDeadline", "serviceValue", "paymentMethod",
+        "confidentiality", "nonCompete", "intellectualProperty",
+      ];
+      for (const key of contractFields) {
+        const val = body[key];
+        if (typeof val === "string" && val.trim()) {
+          metadata[key] = val.trim().slice(0, 480);
+        } else if (typeof val === "boolean") {
+          metadata[key] = String(val);
+        }
+      }
+    }
 
     // ── Embedded mode: return PaymentIntent clientSecret ──
     if (body.embedded) {
@@ -51,7 +134,8 @@ export async function POST(req: Request) {
       return NextResponse.json({
         clientSecret: paymentIntent.client_secret,
         amount: unitAmount,
-        product: isRescisao ? "rescisao-pdf" : "modo-pro",
+        product: isCobranca ? "cobranca" : isContratoAluguel ? "contrato-aluguel" : isContratoFreela ? "contrato-freela" : isRescisao ? "rescisao-pdf" : "modo-pro",
+        paymentId: paymentIntent.id,
       });
     }
 

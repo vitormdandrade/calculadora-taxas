@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   calcularRescisao,
   formatBRL,
@@ -35,6 +35,12 @@ function maskTelefone(value: string): string {
   if (digits.length <= 2) return `(${digits}`;
   if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+function formatDateBR(iso: string): string {
+  if (!iso) return "—";
+  const [y, m, d] = iso.split("-");
+  return y && m && d ? `${d}/${m}/${y}` : "—";
 }
 
 function ReceiptLine({
@@ -185,6 +191,15 @@ export default function RescisaoCalculator() {
   const [showLead, setShowLead] = useState(false);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [paymentIntentId, setPaymentIntentId] = useState<string | null>(null);
+
+  // Cobre redirects de 3DS/autenticação: o Stripe volta para a página com
+  // ?payment_intent=pi_xxx — mostramos o estado de sucesso com link ao
+  // relatório gerado em /api/rescisao/get-report.
+  useEffect(() => {
+    const pi = new URLSearchParams(window.location.search).get("payment_intent");
+    if (pi) setPaymentIntentId(pi);
+  }, []);
 
   function handleCalcular() {
     setErro(null);
@@ -192,6 +207,7 @@ export default function RescisaoCalculator() {
     setShowLead(false);
     setClientSecret(null);
     setPaymentSuccess(false);
+    setPaymentIntentId(null);
     const salarioNum = parseSalario(salario);
     if (!salarioNum || salarioNum <= 0) {
       setErro("Informe um salário bruto válido.");
@@ -254,14 +270,41 @@ export default function RescisaoCalculator() {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ product: "rescisao-pdf", embedded: true }),
+        body: JSON.stringify({
+          product: "rescisao-pdf",
+          embedded: true,
+          // Inputs do cálculo — gravados nas metadata do PaymentIntent para
+          // recomputar o relatório em /api/rescisao/get-report.
+          salario,
+          dataAdmissao,
+          dataDesligamento,
+          motivo,
+          avisoPrevio,
+          temFeriasVencidas,
+          periodosVencidos,
+        }),
       });
       const data = await res.json();
       if (data.clientSecret) {
         setClientSecret(data.clientSecret);
       }
+      if (data.paymentId) {
+        setPaymentIntentId(data.paymentId);
+      }
     } catch {
       // silently fail — button stays disabled
+    }
+  }
+
+  function handlePaymentSuccess() {
+    setPaymentSuccess(true);
+    setClientSecret(null);
+    if (paymentIntentId) {
+      // Persiste o id no URL para que um refresh mantenha o estado de sucesso
+      // e o link ao relatório continue funcionando.
+      const url = new URL(window.location.href);
+      url.searchParams.set("payment_intent", paymentIntentId);
+      window.history.replaceState({}, "", url.toString());
     }
   }
 
@@ -439,6 +482,231 @@ export default function RescisaoCalculator() {
 
       {/* ── Recibo de resultado ── */}
       <div id="resultado" className="lg:sticky lg:top-6">
+        {paymentSuccess || paymentIntentId ? (
+          <div className="space-y-6">
+            {/* ── Pagamento confirmado + ações ── */}
+            <div className="rounded-xl bg-brand-950 text-white p-6 text-center">
+              <p className="text-4xl mb-3" aria-hidden="true">
+                ✅
+              </p>
+              <h3 className="font-display font-bold text-xl">
+                Pagamento confirmado!
+              </h3>
+              <p className="text-sm text-brand-100/70 mt-1 mb-5">
+                Seu relatório está pronto. Revise abaixo e imprima ou salve
+                como PDF.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {resultado ? (
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-2 rounded-lg bg-brand-400 hover:bg-brand-300 text-brand-950 font-bold text-sm px-5 py-2.5 transition-colors"
+                  >
+                    🖨️ Imprimir / Salvar PDF
+                  </button>
+                ) : null}
+                {paymentIntentId ? (
+                  <a
+                    href={`/api/rescisao/get-report?payment_intent=${encodeURIComponent(paymentIntentId)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-lg border border-brand-100/30 text-brand-50 hover:bg-brand-900 font-semibold text-sm px-5 py-2.5 transition-colors"
+                  >
+                    Abrir relatório em nova aba ↗
+                  </a>
+                ) : null}
+              </div>
+              <p className="text-xs text-brand-100/50 mt-4">
+                Você também pode salvar como PDF usando Ctrl+P (ou ⌘+P no Mac)
+                e selecionar &ldquo;Salvar como PDF&rdquo; no destino da
+                impressão.
+              </p>
+            </div>
+
+            {/* ── Relatório imprimível ── */}
+            {resultado ? (
+              <div
+                id="rescisao-report"
+                className="bg-white rounded-xl border border-brand-900/10 shadow-[0_2px_16px_rgba(4,47,44,0.10)] px-6 py-8 sm:px-10"
+              >
+                <style>{`
+                  @media print {
+                    body * { visibility: hidden; }
+                    #resultado { position: static !important; }
+                    #rescisao-report, #rescisao-report * { visibility: visible; }
+                    #rescisao-report { position: absolute; top: 0; left: 0; width: 100%; margin: 0; border: none; box-shadow: none; }
+                  }
+                `}</style>
+
+                {/* Cabeçalho */}
+                <div className="flex items-end justify-between gap-4 border-b-2 border-brand-950 pb-4 mb-6">
+                  <div>
+                    <p className="font-display text-xs font-bold uppercase tracking-[0.18em] text-brand-700">
+                      ResolveKit
+                    </p>
+                    <h3 className="font-display text-2xl font-extrabold text-brand-950 mt-1">
+                      Relatório de Verbas Rescisórias
+                    </h3>
+                  </div>
+                  <p className="text-xs text-ink-faint text-right leading-relaxed">
+                    Gerado em {new Date().toLocaleDateString("pt-BR")}
+                    <br />
+                    resolvekit.com.br
+                  </p>
+                </div>
+
+                {/* Dados do cálculo */}
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1.5 text-sm mb-7">
+                  <div className="flex justify-between gap-3 sm:block">
+                    <dt className="text-ink-faint">Motivo</dt>
+                    <dd className="font-semibold text-ink sm:mt-0.5">
+                      {MOTIVO_LABEL[motivo]}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 sm:block">
+                    <dt className="text-ink-faint">Admissão</dt>
+                    <dd className="font-semibold text-ink sm:mt-0.5">
+                      {formatDateBR(dataAdmissao)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 sm:block">
+                    <dt className="text-ink-faint">Desligamento</dt>
+                    <dd className="font-semibold text-ink sm:mt-0.5">
+                      {formatDateBR(dataDesligamento)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 sm:block">
+                    <dt className="text-ink-faint">Salário bruto</dt>
+                    <dd className="font-semibold text-ink sm:mt-0.5">
+                      R$ {salario}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 sm:block">
+                    <dt className="text-ink-faint">Aviso prévio</dt>
+                    <dd className="font-semibold text-ink sm:mt-0.5">
+                      {avisoPrevio === "indenizado" ? "Indenizado" : "Trabalhado"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 sm:block">
+                    <dt className="text-ink-faint">Férias vencidas</dt>
+                    <dd className="font-semibold text-ink sm:mt-0.5">
+                      {temFeriasVencidas
+                        ? `${periodosVencidos} período(s)`
+                        : "Nenhum período"}
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Memória de cálculo */}
+                <h4 className="font-display font-bold text-brand-950 mb-3">
+                  Memória de cálculo
+                </h4>
+                <dl className="space-y-3 text-[15px]">
+                  <ReceiptLine
+                    label="Saldo de salário"
+                    sublabel={`${resultado.diasSaldo} dias trabalhados no mês do desligamento × (salário ÷ 30)`}
+                    valor={resultado.saldoSalario}
+                  />
+                  <ReceiptLine
+                    label="Aviso prévio (indenizado)"
+                    sublabel={
+                      resultado.avisoPrevioIndenizado > 0
+                        ? `${resultado.diasAvisoPrevio} dias (30 + 3 por ano completo, máx. 90) × (salário ÷ 30)`
+                        : motivo === "sem_justa_causa"
+                          ? "aviso trabalhado — pago em folha durante o cumprimento"
+                          : "não se aplica neste caso"
+                    }
+                    valor={resultado.avisoPrevioIndenizado}
+                    inativo={resultado.avisoPrevioIndenizado === 0}
+                  />
+                  <ReceiptLine
+                    label="13º proporcional"
+                    sublabel={`${resultado.avosDecimo}/12 avos × (salário ÷ 12) — devido em todas as modalidades, exceto justa causa`}
+                    valor={resultado.decimoTerceiro}
+                    inativo={motivo === "com_justa_causa"}
+                  />
+                  <ReceiptLine
+                    label="Férias proporcionais + 1/3"
+                    sublabel={`${resultado.avosFerias}/12 avos × (salário ÷ 12) × 1,3333 — devido em todas as modalidades, exceto justa causa`}
+                    valor={resultado.feriasProporcionaisComTerco}
+                    inativo={motivo === "com_justa_causa"}
+                  />
+                  {resultado.feriasVencidasPeriodos > 0 ? (
+                    <ReceiptLine
+                      label="Férias vencidas + 1/3"
+                      sublabel={`${resultado.feriasVencidasPeriodos} período(s) não gozado(s) × salário × 1,3333 — devido em qualquer modalidade`}
+                      valor={resultado.feriasVencidasComTerco}
+                    />
+                  ) : null}
+                  <ReceiptLine
+                    label="Multa de 40% do FGTS"
+                    sublabel={
+                      resultado.multaFgts > 0
+                        ? `40% sobre o FGTS estimado (${formatBRL(resultado.fgtsEstimado)}) — devido apenas na demissão sem justa causa`
+                        : "não se aplica neste caso"
+                    }
+                    valor={resultado.multaFgts}
+                    inativo={resultado.multaFgts === 0}
+                  />
+
+                  <div className="rule-dashed my-4" aria-hidden="true" />
+
+                  <div className="flex justify-between gap-4 text-sm">
+                    <dt className="text-ink-faint">
+                      FGTS depositado (saque, fora do total)
+                      <span className="block text-xs text-ink-faint/80">
+                        8% do salário × {resultado.mesesContrato}{" "}
+                        {resultado.mesesContrato === 1 ? "mês" : "meses"} de
+                        contrato
+                      </span>
+                    </dt>
+                    <dd className="tabular-nums text-ink-soft">
+                      {formatBRL(resultado.fgtsEstimado)}
+                    </dd>
+                  </div>
+
+                  <div className="flex justify-between items-baseline gap-4 pt-1">
+                    <dt className="font-display font-bold text-ink">
+                      Total rescisório
+                    </dt>
+                    <dd className="font-display text-3xl font-extrabold tabular-nums text-brand-700">
+                      {formatBRL(resultado.total)}
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Notas explicativas */}
+                <div className="mt-6 space-y-1.5 border-t border-brand-900/10 pt-4 text-xs text-ink-soft leading-relaxed">
+                  <p>
+                    • Valores brutos, sem descontos de INSS e IRRF. Cálculo
+                    estimativo baseado na CLT; convenções coletivas e adicionais
+                    (insalubridade, periculosidade, horas extras) podem alterar
+                    os valores reais.
+                  </p>
+                  <p>
+                    • Este relatório é educacional e não substitui a consulta
+                    com um advogado ou contador.
+                  </p>
+                </div>
+
+                <div className="mt-4">
+                  <LegalWarningBR
+                    value={resultado.total}
+                    label="verbas rescisórias"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-white border border-brand-900/10 p-6 text-sm text-ink-soft">
+                Você foi redirecionado após o pagamento. Use o botão acima para
+                abrir seu relatório completo em uma nova aba e salvá-lo como
+                PDF.
+              </div>
+            )}
+          </div>
+        ) : (
+        <>
         <div className="bg-white rounded-t-xl shadow-[0_2px_16px_rgba(4,47,44,0.10)] px-6 pt-6 pb-8 receipt-edge">
           <div className="flex items-baseline justify-between mb-1">
             <p className="font-display text-sm font-bold uppercase tracking-[0.14em] text-brand-700">
@@ -543,9 +811,13 @@ export default function RescisaoCalculator() {
             </div>
           )}
         </div>
+        </>
+        )}
 
         {resultado ? (
           <div className="mt-6 space-y-5">
+            {!paymentSuccess && !paymentIntentId ? (
+              <>
             <LegalWarningBR value={resultado.total} label="verbas rescisórias" />
 
             <div className="rounded-xl bg-brand-950 text-white p-5">
@@ -554,24 +826,13 @@ export default function RescisaoCalculator() {
                 Memória de cálculo detalhada, direitos explicados verba a verba
                 e orientações para a homologação.
               </p>
-              {paymentSuccess ? (
-                <div className="text-center py-4">
-                  <p className="text-4xl mb-3">✅</p>
-                  <p className="font-bold text-lg">Pagamento confirmado!</p>
-                  <p className="text-sm text-brand-100/70 mt-1">
-                    Seu relatório está sendo gerado. Você receberá o PDF por email em instantes.
-                  </p>
-                </div>
-              ) : clientSecret ? (
+              {clientSecret ? (
                 <EmbeddedCheckout
                   clientSecret={clientSecret}
                   productLabel="Relatório PDF — Rescisão Trabalhista"
                   amount={RESCISAO_PDF_PRICE_CENTS}
                   consentLabel={CONSENT_LABEL}
-                  onSuccess={() => {
-                    setPaymentSuccess(true);
-                    setClientSecret(null);
-                  }}
+                  onSuccess={handlePaymentSuccess}
                   onCancel={() => setClientSecret(null)}
                 />
               ) : (
@@ -589,6 +850,8 @@ export default function RescisaoCalculator() {
                 </>
               )}
             </div>
+              </>
+            ) : null}
 
             <div className="rounded-xl bg-white border border-brand-900/10 p-5">
               <h3 className="font-display font-bold text-brand-950">

@@ -55,7 +55,10 @@ function CheckoutForm({
     const { error: confirmError } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: window.location.origin + "/sucesso",
+        // Return to THIS product page so 3DS redirects land back on the same
+        // checkout (with ?payment_intent=pi_xxx), where the page can show the
+        // success state. /sucesso only validates Modo Pro Checkout Sessions.
+        return_url: window.location.origin + window.location.pathname,
       },
       redirect: "if_required",
     });

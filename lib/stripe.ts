@@ -20,3 +20,15 @@ export const PRO_PRICE_LABEL = "R$39,90";
 // Rescisão PDF one-time price in cents (R$14,90)
 export const RESCISAO_PDF_PRICE_CENTS = 1490;
 export const RESCISAO_PDF_PRICE_LABEL = "R$14,90";
+
+// Cobrança price in cents (R$49,90)
+export const COBRANCA_PRICE_CENTS = 4990;
+export const COBRANCA_PRICE_LABEL = "R$49,90";
+
+// Contrato Freela price in cents (R$39,90)
+export const CONTRATO_FREELA_PRICE_CENTS = 3990;
+export const CONTRATO_FREELA_PRICE_LABEL = "R$39,90";
+
+// Contrato de Aluguel price in cents (R$49,90)
+export const CONTRATO_ALUGUEL_PRICE_CENTS = 4990;
+export const CONTRATO_ALUGUEL_PRICE_LABEL = "R$49,90";

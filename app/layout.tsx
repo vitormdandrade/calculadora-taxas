@@ -124,7 +124,7 @@ export default function RootLayout({
                     </a>
                   </li>
                   <li>
-                    <a href="https://mc-cnpj-radar.vercel.app" rel="noopener" className="no-underline text-brand-100 hover:text-white transition-colors">
+                    <a href="/cnpj" className="no-underline text-brand-100 hover:text-white transition-colors">
                       CNPJ Radar
                     </a>
                   </li>

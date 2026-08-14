@@ -27,10 +27,9 @@ const TOOLS: Tool[] = [
     name: "Carta de Cobrança",
     tagline:
       "Gere cartas de cobrança profissionais para MEIs. Personalize e envie.",
-    price: "R$9,90",
+    price: "R$49,90",
     icon: "💰",
-    href: "https://mc-carta-cobranca.vercel.app",
-    external: true,
+    href: "/cobranca",
   },
   {
     slug: "cnpj",
@@ -38,10 +37,9 @@ const TOOLS: Tool[] = [
     name: "CNPJ Radar",
     tagline:
       "Consulte qualquer CNPJ: situação cadastral, sócios, protestos e mais.",
-    price: "R$4,90",
+    price: "R$14,90",
     icon: "🔍",
-    href: "https://mc-cnpj-radar.vercel.app",
-    external: true,
+    href: "/cnpj",
   },
   {
     slug: "financiamento",
@@ -51,8 +49,7 @@ const TOOLS: Tool[] = [
       "Simule parcelas, CET e entrada para financiar seu imóvel. Comparador de taxas.",
     price: "Grátis",
     icon: "🏠",
-    href: "https://mc-simulador-financiamento.vercel.app",
-    external: true,
+    href: "/simulador-financiamento",
   },
   {
     slug: "contrato-aluguel",
@@ -60,10 +57,9 @@ const TOOLS: Tool[] = [
     name: "Contrato de Aluguel",
     tagline:
       "Gere contratos de locação residencial personalizados em minutos.",
-    price: "Grátis",
+    price: "R$49,90",
     icon: "📝",
-    href: "https://mc-contrato-de-aluguel.vercel.app",
-    external: true,
+    href: "/contrato-aluguel",
   },
   {
     slug: "contrato-freela",
@@ -71,10 +67,9 @@ const TOOLS: Tool[] = [
     name: "Contrato para Freela",
     tagline:
       "Contrato de prestação de serviço profissional. Cláusulas prontas.",
-    price: "Grátis",
+    price: "R$39,90",
     icon: "🤝",
-    href: "https://contrato-certo.vercel.app",
-    external: true,
+    href: "/contrato-freela",
   },
 ];
 
