@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
+import { getServiceClient } from "@/lib/supabase";
 import { sendDeliverableEmail } from "@/lib/brevo";
 
 /** PT-BR email body with the deliverable link + forever-valid note. */
@@ -124,6 +125,31 @@ export async function POST(req: Request) {
             `[webhook] payment_intent.succeeded: no email metadata — skipping delivery (pi=${paymentIntent.id})`
           );
           break;
+        }
+
+        // Best-effort: persist the purchase so it shows up in /conta.
+        // A failure must NOT block the Brevo email or throw — the webhook
+        // always returns 200.
+        try {
+          await getServiceClient()
+            .from("purchases")
+            .upsert(
+              {
+                payment_intent_id: paymentIntent.id,
+                email,
+                product: metadata.product ?? "outro",
+                amount_cents: paymentIntent.amount ?? null,
+              },
+              { onConflict: "payment_intent_id", ignoreDuplicates: true }
+            );
+          console.log(
+            `[webhook] Purchase persisted: pi=${paymentIntent.id} product=${metadata.product ?? "outro"}`
+          );
+        } catch (err) {
+          console.error(
+            `[webhook] Purchase upsert failed (non-fatal): pi=${paymentIntent.id}`,
+            err
+          );
         }
 
         const id = paymentIntent.id;

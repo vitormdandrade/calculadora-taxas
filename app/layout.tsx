@@ -80,6 +80,12 @@ export default function RootLayout({
               >
                 Planos
               </a>
+              <a
+                href="/conta"
+                className="text-sm font-medium text-ink-soft no-underline hover:text-brand-700 transition-colors"
+              >
+                Minhas compras
+              </a>
             </div>
           </nav>
         </header>
