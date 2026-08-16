@@ -122,6 +122,29 @@ export async function POST(req: Request) {
       }
     }
 
+    // For rescisao-pdf, store the calculation inputs in metadata so
+    // /api/rescisao/get-report can rebuild the report after payment —
+    // used by both the success-screen link and the Brevo email link.
+    if (isRescisao) {
+      const calcFields = [
+        "salario",
+        "dataAdmissao",
+        "dataDesligamento",
+        "motivo",
+        "avisoPrevio",
+        "temFeriasVencidas",
+        "periodosVencidos",
+      ];
+      for (const key of calcFields) {
+        const val = body[key];
+        if (typeof val === "string" && val.trim()) {
+          metadata[key] = val.trim().slice(0, 100);
+        } else if (typeof val === "boolean") {
+          metadata[key] = String(val);
+        }
+      }
+    }
+
     // Store customer email for deliverable-link delivery (Brevo). Applies to
     // ALL products (including modo-pro) when the form captured an email.
     if (typeof body.email === "string" && body.email.trim()) {
