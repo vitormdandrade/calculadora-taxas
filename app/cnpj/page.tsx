@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "CNPJ Radar — Consulte Empresas | ResolveKit",
   description:
     "Consulta gratuita de CNPJ com dados oficiais da Receita Federal via Brasil API: razão social, situação cadastral, CNAE, endereço e quadro societário.",
+  alternates: { canonical: "/cnpj" },
 };
 
 const steps = [

@@ -1,6 +1,7 @@
 import Calculator from "@/components/Calculator";
 import CheckoutButton from "@/components/CheckoutButton";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
+import type { Metadata } from "next";
 
 const PRO_FEATURES = [
   { title: "Cálculo em lote via CSV", desc: "Suba sua planilha com 100+ produtos e receba taxa, lucro e margem de todos de uma vez." },
@@ -37,6 +38,14 @@ const softwareJsonLd = {
     { "@type": "Offer", price: "39.90", priceCurrency: "BRL", name: "Modo Pro (pagamento único)" },
   ],
   publisher: { "@type": "Organization", name: "ResolveKit", url: "https://resolvekit.com.br" },
+};
+
+export const metadata: Metadata = {
+  title:
+    "Calculadora de Taxas de Marketplace — Shopee, ML, Amazon, Magalu | ResolveKit",
+  description:
+    "Calcule grátis as taxas e o lucro de vendas no Shopee, Mercado Livre, Amazon e Magalu. Modo Pro com cálculo em lote via CSV e ponto de equilíbrio.",
+  alternates: { canonical: "/marketplace" },
 };
 
 export default function MarketplacePage() {

@@ -169,6 +169,7 @@ export default function ContratoAluguelPage() {
 
   return (
     <main className="mx-auto w-full max-w-[600px] px-5 py-12 sm:py-16">
+      <link rel="canonical" href="https://resolvekit.com.br/contrato-aluguel" />
       <header className="mb-8 text-center">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-600 mb-3">
           Contrato de Aluguel

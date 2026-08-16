@@ -151,6 +151,7 @@ export default function CobrancaPage() {
 
   return (
     <main className="mx-auto w-full max-w-[600px] px-5 py-12 sm:py-16">
+      <link rel="canonical" href="https://resolvekit.com.br/cobranca" />
       <header className="mb-8 text-center">
         <h1 className="text-3xl font-bold tracking-tight text-brand-950 sm:text-4xl">
           {template.heading}

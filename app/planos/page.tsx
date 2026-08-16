@@ -29,6 +29,7 @@ export default function PlanosPage() {
   return (
     <>
       <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20 pb-6 text-center">
+        <link rel="canonical" href="https://resolvekit.com.br/planos" />
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-600 mb-3">
           ResolveKit Pro
         </p>

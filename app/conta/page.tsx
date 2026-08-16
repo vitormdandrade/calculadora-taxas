@@ -240,6 +240,7 @@ export default function ContaPage() {
 
   return (
     <section className="max-w-3xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20 pb-20">
+      <link rel="canonical" href="https://resolvekit.com.br/conta" />
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-600 mb-3">
         Minha conta
       </p>
