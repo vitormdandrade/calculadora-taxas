@@ -49,20 +49,118 @@ export async function POST(req: Request) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
       const mode = session.mode;
-      const product = session.metadata?.product;
 
       if (mode === "subscription") {
         console.log(
           `[webhook] Subscription started: session=${session.id} plan=${session.metadata?.plan} customer=${session.customer}`
         );
       } else if (mode === "payment") {
-        if (product === "rescisao-pdf") {
-          console.log(
-            `[webhook] Rescisão PDF purchase: session=${session.id} amount=${session.amount_total} ${session.currency} email=${session.customer_details?.email}`
-          );
-        } else {
-          console.log(
-            `[webhook] One-time purchase: session=${session.id} amount=${session.amount_total} ${session.currency} product=${product}`
+        // Redirect-mode purchases (Modo Pro via CheckoutButton, legacy flows):
+        // persist the purchase in Supabase (/conta) and email the deliverable
+        // link. Mirrors the payment_intent.succeeded handler below so redirect
+        // and embedded checkouts get identical entitlement behavior. Never
+        // throws — the webhook must return 200.
+        try {
+          const metadata = session.metadata ?? {};
+          const email =
+            metadata.email ?? session.customer_details?.email ?? null;
+          const piId =
+            typeof session.payment_intent === "string"
+              ? session.payment_intent
+              : null;
+
+          if (!email) {
+            console.log(
+              `[webhook] checkout.session.completed: no email — skipping persistence+delivery (session=${session.id})`
+            );
+            break;
+          }
+
+          // Best-effort: persist the purchase so it shows up in /conta.
+          try {
+            await getServiceClient()
+              .from("purchases")
+              .upsert(
+                {
+                  payment_intent_id: piId ?? session.id,
+                  email,
+                  product: metadata.product ?? "outro",
+                  amount_cents: session.amount_total ?? null,
+                },
+                { onConflict: "payment_intent_id", ignoreDuplicates: true }
+              );
+            console.log(
+              `[webhook] Purchase persisted (session): session=${session.id} product=${metadata.product ?? "outro"}`
+            );
+          } catch (err) {
+            console.error(
+              `[webhook] Purchase upsert failed (non-fatal): session=${session.id}`,
+              err
+            );
+          }
+
+          const origin =
+            process.env.NEXT_PUBLIC_SITE_URL ?? "https://resolvekit.com.br";
+
+          let link: string | null = null;
+          let productName = "";
+
+          switch (metadata.product) {
+            case "cobranca":
+              link = piId
+                ? `${origin}/api/cobranca/get-letter?payment_intent=${piId}`
+                : null;
+              productName = "Carta de Cobrança — ResolveKit";
+              break;
+            case "contrato-freela":
+              link = piId
+                ? `${origin}/api/contrato-freela/get-contract?payment_intent=${piId}`
+                : null;
+              productName = "Contrato de Prestação de Serviço";
+              break;
+            case "contrato-aluguel":
+              link = piId
+                ? `${origin}/api/contrato-aluguel/get-contract?payment_intent=${piId}`
+                : null;
+              productName = "Contrato de Locação Residencial";
+              break;
+            case "rescisao-pdf":
+              link = piId
+                ? `${origin}/api/rescisao/get-report?payment_intent=${piId}`
+                : null;
+              productName = "Relatório PDF — Rescisão Trabalhista";
+              break;
+            default:
+              // modo-pro: entitlement is the session URL itself
+              link = `${origin}/pro?session_id=${session.id}`;
+              productName = "Modo Pro — Calculadora de Taxas";
+              break;
+          }
+
+          if (!link) break;
+
+          const sent = await sendDeliverableEmail({
+            to: email,
+            productName,
+            link,
+            subject: "Seu documento está pronto — ResolveKit",
+            htmlContent: deliverableHtmlContent(productName, link),
+          });
+
+          if (sent) {
+            console.log(
+              `[webhook] Deliverable email sent (session): session=${session.id} product=${metadata.product} to=${email}`
+            );
+          } else {
+            console.error(
+              `[webhook] Deliverable email FAILED (session): session=${session.id} product=${metadata.product} to=${email}`
+            );
+          }
+        } catch (err) {
+          // Never let email delivery break the webhook (must return 200).
+          console.error(
+            "[webhook] checkout.session.completed handling error",
+            err
           );
         }
       }
