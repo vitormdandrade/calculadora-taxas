@@ -8,11 +8,14 @@ import {
   useElements,
 } from "@stripe/react-stripe-js";
 import { stripePromise } from "./StripeProvider";
+import { trackCheckoutStart, trackCheckoutSuccess } from "@/lib/posthog";
 
 interface EmbeddedCheckoutProps {
   clientSecret: string;
   productLabel: string;
   amount: number; // in cents
+  /** Stable machine key for analytics (defaults to "embedded") */
+  product?: string;
   onSuccess?: () => void;
   onCancel?: () => void;
   consentLabel?: string;
@@ -28,6 +31,7 @@ function formatBRL(cents: number): string {
 function CheckoutForm({
   productLabel,
   amount,
+  product = "embedded",
   onSuccess,
   onCancel,
   consentLabel,
@@ -52,6 +56,8 @@ function CheckoutForm({
       return;
     }
 
+    trackCheckoutStart(product, "embedded");
+
     const { error: confirmError } = await stripe.confirmPayment({
       elements,
       confirmParams: {
@@ -67,6 +73,7 @@ function CheckoutForm({
       setError(confirmError.message || "Pagamento recusado. Tente outro cartão.");
       setLoading(false);
     } else {
+      trackCheckoutSuccess(product, "embedded");
       onSuccess?.();
     }
   }

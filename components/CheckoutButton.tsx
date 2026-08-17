@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { trackCheckoutStart } from "@/lib/posthog";
 
 export default function CheckoutButton({
   children,
@@ -39,6 +40,7 @@ export default function CheckoutButton({
       if (!res.ok || !data.url) {
         throw new Error(data.error || "Falha ao criar o pagamento");
       }
+      trackCheckoutStart(String(payload?.product ?? "modo-pro"), "redirect");
       window.location.href = data.url;
     } catch {
       setError("Não foi possível abrir o pagamento. Tente novamente.");

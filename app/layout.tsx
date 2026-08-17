@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
+import PostHogProvider from "@/components/PostHogProvider";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({
@@ -90,7 +91,9 @@ export default function RootLayout({
           </nav>
         </header>
 
-        <main className="flex-grow w-full">{children}</main>
+        <main className="flex-grow w-full">
+          <PostHogProvider>{children}</PostHogProvider>
+        </main>
 
         <footer className="mt-24 bg-brand-950 text-brand-100">
           <div className="max-w-5xl mx-auto px-5 py-14 sm:px-8">
