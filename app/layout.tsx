@@ -22,7 +22,8 @@ export const metadata: Metadata = {
   title: "ResolveKit — Ferramentas gratuitas para MEIs e autônomos",
   description:
     "Calculadoras, geradores de contratos, cartas de cobrança e consultas CNPJ. Tudo grátis ou com preço justo. Resolva suas pendências em minutos.",
-  alternates: { canonical: "/" },
+  // NOTE: no `alternates.canonical` here — it would merge into EVERY page,
+  // creating duplicate conflicting canonicals. Each page sets its own.
   keywords: [
     "calculadora taxas marketplace",
     "calculadora rescisão trabalhista",

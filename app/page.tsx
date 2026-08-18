@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import ToolsHub from "@/components/ToolsHub";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 const organizationJsonLd = {
   "@context": "https://schema.org",
