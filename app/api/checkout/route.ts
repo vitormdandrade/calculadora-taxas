@@ -13,7 +13,6 @@ import type { TemplateId } from "@/lib/cobranca-templates";
 interface CheckoutBody {
   product?: string;
   embedded?: boolean;
-  amount?: number;
   template?: string;
   [key: string]: unknown;
 }
@@ -40,12 +39,12 @@ export async function POST(req: Request) {
     const unitAmount = isRescisao
       ? RESCISAO_PDF_PRICE_CENTS
       : isCobranca
-        ? (body.amount ?? COBRANCA_PRICE_CENTS)
+        ? COBRANCA_PRICE_CENTS
         : isContratoAluguel
           ? CONTRATO_ALUGUEL_PRICE_CENTS
           : isContratoFreela
             ? CONTRATO_FREELA_PRICE_CENTS
-            : (body.amount ?? PRO_PRICE_CENTS);
+            : PRO_PRICE_CENTS;
     const productName = isRescisao
       ? "Relatório PDF — Rescisão Trabalhista"
       : isCobranca
