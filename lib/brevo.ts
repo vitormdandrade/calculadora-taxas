@@ -54,6 +54,17 @@ function defaultHtmlContent(productName: string, link: string): string {
 }
 
 /**
+ * Normalizes a raw env value: trims whitespace and strips surrounding quotes
+ * (Vercel dashboards often store placeholder values like `""`).
+ * Returns the usable value or null when effectively empty.
+ */
+function normalizeEnvValue(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/^["']|["']$/g, "");
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
  * Sends the deliverable-link email via Brevo.
  *
  * Never throws: missing key → warn + return false; any API/network error →
@@ -66,19 +77,26 @@ export async function sendDeliverableEmail({
   subject,
   htmlContent,
 }: SendDeliverableEmailParams): Promise<boolean> {
-  const apiKey = process.env.BREVO_API_KEY;
+  // Treat `""` / whitespace-only placeholders as unset so a broken env never
+  // silently fails delivery with a 401. The warning is loud on purpose:
+  // without a real key, paying customers never receive their deliverable link.
+  const apiKey = normalizeEnvValue(process.env.BREVO_API_KEY);
 
   if (!apiKey) {
     console.warn(
-      "[brevo] BREVO_API_KEY is not set — skipping deliverable email " +
-        `(to=${to} product=${productName})`
+      "[brevo] BREVO_API_KEY is not set or empty (got " +
+        JSON.stringify(process.env.BREVO_API_KEY) +
+        ") — skipping deliverable email " +
+        `(to=${to} product=${productName}). ` +
+        "Set a valid Brevo key in Vercel env or customers never receive their documents."
     );
     return false;
   }
 
   const senderEmail =
-    process.env.BREVO_SENDER_EMAIL ?? "noreply@resolvekit.com.br";
-  const senderName = process.env.BREVO_SENDER_NAME ?? "ResolveKit";
+    normalizeEnvValue(process.env.BREVO_SENDER_EMAIL) ?? "noreply@resolvekit.com.br";
+  const senderName =
+    normalizeEnvValue(process.env.BREVO_SENDER_NAME) ?? "ResolveKit";
 
   const payload = {
     sender: { email: senderEmail, name: senderName },
