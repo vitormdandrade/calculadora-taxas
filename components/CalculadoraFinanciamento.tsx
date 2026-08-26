@@ -22,13 +22,6 @@ function formatInput(value: string): string {
   return number.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function formatPhone(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-}
-
 function formatCurrency(value: string): string {
   const digits = value.replace(/\D/g, "");
   if (!digits) return "";
@@ -184,131 +177,10 @@ function ResultsPanel({ result, sistema }: { result: FinancingResult; sistema: S
           </table>
         </div>
         <p className="text-xs text-slate-400 mt-3 text-center">
-          Tabela exibe apenas os 12 primeiros meses. Solicite a tabela completa abaixo.
+          Tabela exibe apenas os 12 primeiros meses da simulação. Consulte seu banco para os valores completos.
         </p>
       </div>
     </div>
-  );
-}
-
-// --- Lead Form ---
-
-function LeadForm({
-  valorFinanciado,
-  sistema,
-  resultado,
-  onSuccess,
-}: {
-  valorFinanciado: number;
-  sistema: Sistema;
-  resultado: FinancingResult;
-  onSuccess: () => void;
-}) {
-  const [nome, setNome] = useState("");
-  const [telefone, setTelefone] = useState("");
-  const [email, setEmail] = useState("");
-  const [cidade, setCidade] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
-
-    try {
-      const res = await fetch("/api/leads", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nome,
-          telefone,
-          email,
-          resumo: JSON.stringify({
-            tipo: "financiamento",
-            cidade,
-            sistema,
-            valorFinanciado,
-            parcelaInicial: resultado.parcelaInicial,
-            totalPago: resultado.totalPago,
-          }),
-        }),
-      });
-
-      if (!res.ok) throw new Error("Erro ao enviar. Tente novamente.");
-      onSuccess();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="text-left max-w-lg mx-auto">
-      <div className="bg-white/10 rounded-xl p-5 mb-4 text-center">
-        <p className="text-brand-100 text-sm">Financiamento solicitado:</p>
-        <p className="text-white font-bold text-2xl">{formatBRL(valorFinanciado)}</p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div>
-          <label className="block text-sm text-brand-100 mb-1">Nome completo *</label>
-          <input
-            required
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl bg-white/90 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-white text-sm"
-            placeholder="Seu nome"
-          />
-        </div>
-        <div>
-          <label className="block text-sm text-brand-100 mb-1">Telefone / WhatsApp *</label>
-          <input
-            required
-            value={telefone}
-            onChange={(e) => setTelefone(formatPhone(e.target.value))}
-            className="w-full px-4 py-3 rounded-xl bg-white/90 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-white text-sm"
-            placeholder="(11) 99999-9999"
-          />
-        </div>
-        <div>
-          <label className="block text-sm text-brand-100 mb-1">E-mail *</label>
-          <input
-            required
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl bg-white/90 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-white text-sm"
-            placeholder="seu@email.com"
-          />
-        </div>
-        <div>
-          <label className="block text-sm text-brand-100 mb-1">Cidade</label>
-          <input
-            value={cidade}
-            onChange={(e) => setCidade(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl bg-white/90 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-white text-sm"
-            placeholder="São Paulo, SP"
-          />
-        </div>
-      </div>
-
-      {error && (
-        <p className="text-red-300 text-sm mt-3 text-center">{error}</p>
-      )}
-
-      <button
-        type="submit"
-        disabled={loading}
-        className="mt-4 w-full bg-white text-brand-700 font-bold py-4 rounded-xl hover:bg-brand-50 transition text-lg disabled:opacity-60"
-      >
-        {loading ? "Enviando..." : "Quero ser contactado por um especialista"}
-      </button>
-      <p className="text-brand-200 text-xs text-center mt-2">
-        Seus dados são protegidos. Sem spam.
-      </p>
-    </form>
   );
 }
 
@@ -323,8 +195,6 @@ export default function CalculadoraFinanciamento() {
   const [sistema, setSistema] = useState<Sistema>("SAC");
   const [cet, setCet] = useState("12,50");
   const [result, setResult] = useState<FinancingResult | null>(null);
-  const [showLeadForm, setShowLeadForm] = useState(false);
-  const [leadSubmitted, setLeadSubmitted] = useState(false);
 
   function calcular() {
     const imovel = parseBRL(valorImovel);
@@ -343,7 +213,6 @@ export default function CalculadoraFinanciamento() {
     };
 
     setResult(calcularFinanciamento(input));
-    setShowLeadForm(false);
   }
 
   return (
@@ -503,42 +372,6 @@ export default function CalculadoraFinanciamento() {
       {result && (
         <>
           <ResultsPanel result={result} sistema={sistema} />
-
-          {/* Lead Generation CTA */}
-          {!leadSubmitted && (
-            <div className="mt-8 bg-gradient-to-br from-brand-600 to-brand-800 rounded-2xl p-8 text-white text-center shadow-lg">
-              <div className="text-3xl mb-3">📊</div>
-              <h3 className="text-2xl font-bold mb-2">Receba a Tabela Completa + Propostas</h3>
-              <p className="text-brand-100 mb-6 text-lg">
-                Veja todas as parcelas mês a mês e receba propostas reais de bancos para o seu perfil — grátis.
-              </p>
-              {!showLeadForm ? (
-                <button
-                  onClick={() => setShowLeadForm(true)}
-                  className="bg-white text-brand-700 font-bold px-8 py-4 rounded-xl hover:bg-brand-50 transition text-lg shadow"
-                >
-                  Quero Receber as Propostas
-                </button>
-              ) : (
-                <LeadForm
-                  valorFinanciado={result.valorFinanciado}
-                  sistema={sistema}
-                  resultado={result}
-                  onSuccess={() => setLeadSubmitted(true)}
-                />
-              )}
-            </div>
-          )}
-
-          {leadSubmitted && (
-            <div className="mt-8 bg-green-50 border border-green-200 rounded-2xl p-8 text-center">
-              <div className="text-4xl mb-3">✅</div>
-              <h3 className="text-2xl font-bold text-green-800 mb-2">Solicitação Enviada!</h3>
-              <p className="text-green-700 text-lg">
-                Em breve você receberá a tabela completa e as propostas dos bancos no seu e-mail.
-              </p>
-            </div>
-          )}
         </>
       )}
 

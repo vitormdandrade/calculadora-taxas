@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   calcularRescisao,
   formatBRL,
@@ -27,14 +27,6 @@ function maskSalario(value: string): string {
 
 function parseSalario(raw: string): number {
   return parseFloat(raw.replace(/\./g, "").replace(",", ".")) || 0;
-}
-
-function maskTelefone(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  if (!digits) return "";
-  if (digits.length <= 2) return `(${digits}`;
-  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
 function formatDateBR(iso: string): string {
@@ -82,102 +74,6 @@ function ReceiptLine({
   );
 }
 
-function LeadForm({ resumo }: { resumo: string }) {
-  const [nome, setNome] = useState("");
-  const [telefone, setTelefone] = useState("");
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [enviado, setEnviado] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setErro(null);
-    if (!nome.trim()) return setErro("Informe seu nome.");
-    if (telefone.replace(/\D/g, "").length < 10)
-      return setErro("Informe um telefone válido com DDD.");
-    if (!email.includes("@")) return setErro("Informe um e-mail válido.");
-
-    setLoading(true);
-    try {
-      const res = await fetch("/api/leads", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, telefone, email, resumo }),
-      });
-      if (!res.ok) throw new Error();
-      setEnviado(true);
-    } catch {
-      setErro("Erro ao enviar. Tente novamente.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  if (enviado) {
-    return (
-      <div
-        role="status"
-        className="rounded-lg bg-brand-50 border border-brand-200 px-4 py-3 text-sm"
-      >
-        <p className="font-semibold text-brand-800">
-          ✓ Solicitação enviada com sucesso!
-        </p>
-        <p className="text-brand-700 text-xs mt-1">
-          Um advogado trabalhista parceiro entrará em contato em até 24 horas.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <input
-          type="text"
-          placeholder="Seu nome completo"
-          aria-label="Nome completo"
-          value={nome}
-          onChange={(e) => setNome(e.target.value)}
-          className="rounded-lg border border-brand-900/15 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint/60 focus:outline-none focus:ring-2 focus:ring-brand-500"
-        />
-        <input
-          type="tel"
-          placeholder="(11) 99999-9999"
-          aria-label="Telefone com DDD"
-          value={telefone}
-          onChange={(e) => setTelefone(maskTelefone(e.target.value))}
-          className="rounded-lg border border-brand-900/15 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint/60 focus:outline-none focus:ring-2 focus:ring-brand-500"
-        />
-        <input
-          type="email"
-          placeholder="seu@email.com"
-          aria-label="E-mail"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="rounded-lg border border-brand-900/15 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint/60 focus:outline-none focus:ring-2 focus:ring-brand-500"
-        />
-      </div>
-      {erro ? (
-        <p className="text-xs text-red-700 bg-red-50 rounded-md px-3 py-2" role="alert">
-          {erro}
-        </p>
-      ) : null}
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full sm:w-auto rounded-lg border border-brand-600 text-brand-700 hover:bg-brand-50 disabled:opacity-60 font-semibold text-sm px-5 py-2.5 transition-colors"
-      >
-        {loading ? "Enviando…" : "Solicitar análise gratuita"}
-      </button>
-      <p className="text-xs text-ink-faint">
-        O resumo do seu cálculo será enviado junto. Seus dados são protegidos
-        (LGPD) e não serão compartilhados além do parceiro que fará o contato.
-      </p>
-    </form>
-  );
-}
-
 export default function RescisaoCalculator() {
   const [salario, setSalario] = useState("");
   const [dataAdmissao, setDataAdmissao] = useState("");
@@ -188,7 +84,6 @@ export default function RescisaoCalculator() {
   const [periodosVencidos, setPeriodosVencidos] = useState("1");
   const [erro, setErro] = useState<string | null>(null);
   const [resultado, setResultado] = useState<ResultadoRescisao | null>(null);
-  const [showLead, setShowLead] = useState(false);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [paymentIntentId, setPaymentIntentId] = useState<string | null>(null);
@@ -199,13 +94,23 @@ export default function RescisaoCalculator() {
   // relatório gerado em /api/rescisao/get-report.
   useEffect(() => {
     const pi = new URLSearchParams(window.location.search).get("payment_intent");
-    if (pi) setPaymentIntentId(pi);
+    if (!pi) return;
+    // Nunca confiar no param da URL: o pagamento só vale se o Stripe
+    // confirmar `succeeded` (ex.: retorno de redirect 3DS).
+    fetch(`/api/checkout/status?payment_intent=${encodeURIComponent(pi)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.status === "succeeded") {
+          setPaymentIntentId(pi);
+          setPaymentSuccess(true);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   function handleCalcular() {
     setErro(null);
     setResultado(null);
-    setShowLead(false);
     setClientSecret(null);
     setPaymentSuccess(false);
     setPaymentIntentId(null);
@@ -241,25 +146,12 @@ export default function RescisaoCalculator() {
           : 0,
       })
     );
-    setShowLead(false);
     setTimeout(() => {
       document
         .getElementById("resultado")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 100);
   }
-
-  const resumoLead = useMemo(() => {
-    if (!resultado) return "";
-    return [
-      `Motivo: ${MOTIVO_LABEL[motivo]}`,
-      `Admissão: ${dataAdmissao} · Desligamento: ${dataDesligamento}`,
-      `Salário bruto: R$ ${salario}`,
-      `Aviso prévio: ${avisoPrevio}`,
-      `Férias vencidas: ${resultado.feriasVencidasPeriodos} período(s)`,
-      `Total estimado: ${formatBRL(resultado.total)}`,
-    ].join(" | ");
-  }, [resultado, motivo, dataAdmissao, dataDesligamento, salario, avisoPrevio]);
 
   const inputClass =
     "w-full rounded-lg border border-brand-900/15 bg-white px-3.5 py-3 text-base text-ink focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-shadow";
@@ -293,24 +185,22 @@ export default function RescisaoCalculator() {
       if (data.clientSecret) {
         setClientSecret(data.clientSecret);
       }
-      if (data.paymentId) {
-        setPaymentIntentId(data.paymentId);
-      }
+      // NÃO setar paymentIntentId aqui: o PaymentIntent foi apenas CRIADO,
+      // não pago. Sucesso só via confirmação real do Stripe.
     } catch {
       // silently fail — button stays disabled
     }
   }
 
-  function handlePaymentSuccess() {
+  function handlePaymentSuccess(piId: string) {
+    setPaymentIntentId(piId);
     setPaymentSuccess(true);
     setClientSecret(null);
-    if (paymentIntentId) {
-      // Persiste o id no URL para que um refresh mantenha o estado de sucesso
-      // e o link ao relatório continue funcionando.
-      const url = new URL(window.location.href);
-      url.searchParams.set("payment_intent", paymentIntentId);
-      window.history.replaceState({}, "", url.toString());
-    }
+    // Persiste o id no URL para que um refresh mantenha o estado de sucesso
+    // e o link ao relatório continue funcionando.
+    const url = new URL(window.location.href);
+    url.searchParams.set("payment_intent", piId);
+    window.history.replaceState({}, "", url.toString());
   }
 
   return (
@@ -487,7 +377,7 @@ export default function RescisaoCalculator() {
 
       {/* ── Recibo de resultado ── */}
       <div id="resultado" className="lg:sticky lg:top-6">
-        {paymentSuccess || paymentIntentId ? (
+        {paymentSuccess ? (
           <div className="space-y-6">
             {/* ── Pagamento confirmado + ações ── */}
             <div className="rounded-xl bg-brand-950 text-white p-6 text-center">
@@ -821,7 +711,7 @@ export default function RescisaoCalculator() {
 
         {resultado ? (
           <div className="mt-6 space-y-5">
-            {!paymentSuccess && !paymentIntentId ? (
+            {!paymentSuccess ? (
               <>
             <LegalWarningBR value={resultado.total} label="verbas rescisórias" />
 
@@ -877,26 +767,6 @@ export default function RescisaoCalculator() {
               </>
             ) : null}
 
-            <div className="rounded-xl bg-white border border-brand-900/10 p-5">
-              <h3 className="font-display font-bold text-brand-950">
-                Quer que um advogado trabalhista revise seu caso?
-              </h3>
-              <p className="text-sm text-ink-soft mt-1 mb-4">
-                Análise gratuita e sem compromisso. Enviamos o resumo do seu
-                cálculo para agilizar.
-              </p>
-              {showLead ? (
-                <LeadForm resumo={resumoLead} />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowLead(true)}
-                  className="rounded-lg border border-brand-600 text-brand-700 hover:bg-brand-50 font-semibold text-sm px-5 py-2.5 transition-colors"
-                >
-                  Quero a revisão gratuita
-                </button>
-              )}
-            </div>
           </div>
         ) : null}
       </div>

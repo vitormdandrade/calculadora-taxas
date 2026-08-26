@@ -16,7 +16,7 @@ interface EmbeddedCheckoutProps {
   amount: number; // in cents
   /** Stable machine key for analytics (defaults to "embedded") */
   product?: string;
-  onSuccess?: () => void;
+  onSuccess?: (paymentIntentId: string) => void;
   onCancel?: () => void;
   consentLabel?: string;
 }
@@ -58,7 +58,7 @@ function CheckoutForm({
 
     trackCheckoutStart(product, "embedded");
 
-    const { error: confirmError } = await stripe.confirmPayment({
+    const { error: confirmError, paymentIntent } = await stripe.confirmPayment({
       elements,
       confirmParams: {
         // Return to THIS product page so 3DS redirects land back on the same
@@ -72,10 +72,14 @@ function CheckoutForm({
     if (confirmError) {
       setError(confirmError.message || "Pagamento recusado. Tente outro cartão.");
       setLoading(false);
-    } else {
+    } else if (paymentIntent?.status === "succeeded") {
+      // Só dispara sucesso quando o Stripe confirma que o pagamento
+      // realmente foi capturado — nunca antes.
       trackCheckoutSuccess(product, "embedded");
-      onSuccess?.();
+      onSuccess?.(paymentIntent.id);
     }
+    // Se 3DS foi exigido, o Stripe redireciona para return_url; a página de
+    // volta valida o status via /api/checkout/status antes de mostrar sucesso.
   }
 
   return (
