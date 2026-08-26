@@ -5,7 +5,7 @@ import DisclaimerBanner from "@/components/DisclaimerBanner";
 export const metadata: Metadata = {
   title: "Simulador de Financiamento Imobiliário 2026 — ResolveKit",
   description:
-    "Simule parcelas do financiamento imobiliário: compare SAC vs Price, calcule CET, entrada e prazo. Simulação gratuita — receba propostas de bancos.",
+    "Simule parcelas do financiamento imobiliário: compare SAC vs Price, calcule CET, entrada e prazo. Simulação gratuita e sem cadastro.",
   alternates: { canonical: "/simulador-financiamento" },
   openGraph: {
     title: "Simulador de Financiamento Imobiliário 2026 — ResolveKit",
