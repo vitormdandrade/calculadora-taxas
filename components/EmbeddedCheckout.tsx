@@ -8,7 +8,7 @@ import {
   useElements,
 } from "@stripe/react-stripe-js";
 import { stripePromise } from "./StripeProvider";
-import { trackCheckoutStart, trackCheckoutSuccess } from "@/lib/posthog";
+import { trackCheckoutStart, trackCheckoutSuccess } from "@/lib/umami";
 
 interface EmbeddedCheckoutProps {
   clientSecret: string;
