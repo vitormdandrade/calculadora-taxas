@@ -258,8 +258,8 @@ function renderReportHtml(
   <div class="footer">
     Relatório gerado automaticamente após pagamento confirmado · ResolveKit ·
     resolvekit.com.br<br>
-    Precisa de revisão por um advogado trabalhista? Visite
-    resolvekit.com.br/rescisao.
+    Para revisão do cálculo por um advogado trabalhista, consulte um
+    profissional de sua confiança.
   </div>
 </body>
 </html>`;
