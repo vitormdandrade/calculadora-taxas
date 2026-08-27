@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { trackCheckoutStart } from "@/lib/posthog";
+import { trackCheckoutStart } from "@/lib/umami";
 
 export default function CheckoutButton({
   children,
