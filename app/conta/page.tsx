@@ -24,7 +24,8 @@ const PRODUCT_NAMES: Record<string, string> = {
   "contrato-freela": "Contrato de Prestação de Serviço",
   "contrato-aluguel": "Contrato de Locação Residencial",
   "rescisao-pdf": "Relatório PDF — Rescisão Trabalhista",
-  "modo-pro": "Modo Pro",
+  "modo-pro": "ResolveKit Pro",
+  "resolvekit-pro": "ResolveKit Pro",
 };
 
 /** Same URL mapping as the webhook (app/api/webhook/route.ts). */
@@ -39,6 +40,14 @@ function deliverableLink(product: string, paymentIntentId: string): string | nul
       return `${origin}/api/contrato-aluguel/get-contract?payment_intent=${paymentIntentId}`;
     case "rescisao-pdf":
       return `${origin}/api/rescisao/get-report?payment_intent=${paymentIntentId}`;
+    case "modo-pro":
+    case "resolvekit-pro":
+      // Pro access is verified from the Checkout Session id, so only rows that
+      // stored a session id can hand back a working link. Legacy rows saved the
+      // PaymentIntent id (embedded checkout) and have no recoverable link here.
+      return paymentIntentId.startsWith("cs_")
+        ? `${origin}/pro?session_id=${encodeURIComponent(paymentIntentId)}`
+        : null;
     default:
       return null;
   }
@@ -321,11 +330,11 @@ export default function ContaPage() {
                         rel="noopener noreferrer"
                         className="inline-flex shrink-0 items-center justify-center rounded-lg bg-brand-950 px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-brand-800 transition-colors"
                       >
-                        Acessar documento
+                        Acessar
                       </a>
                     ) : (
                       <span className="inline-flex shrink-0 items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
-                        Ativo
+                        Enviado por e-mail
                       </span>
                     )}
                   </li>

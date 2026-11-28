@@ -67,9 +67,10 @@ export default function Calculator() {
 
   const platform = PLATFORMS.find((p) => p.id === platformId)!;
   const categories = Object.keys(platform.categories);
+  // Fall back to the platform's own first option (Shopee/ML/Magalu have one)
   const activeCategory = categories.includes(category)
     ? category
-    : DEFAULT_CATEGORY;
+    : categories[0];
 
   const priceNum = parseBRLNumber(price);
   const costNum = parseBRLNumber(cost);
@@ -132,18 +133,26 @@ export default function Calculator() {
           >
             Categoria do produto
           </label>
-          <select
-            id="categoria"
-            value={activeCategory}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full rounded-lg border border-brand-900/15 bg-white px-3.5 py-3 text-base text-ink focus:outline-none focus:ring-2 focus:ring-brand-500"
-          >
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+          {categories.length > 1 ? (
+            <select
+              id="categoria"
+              value={activeCategory}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full rounded-lg border border-brand-900/15 bg-white px-3.5 py-3 text-base text-ink focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p className="rounded-lg border border-brand-900/15 bg-white px-3.5 py-3 text-base text-ink-soft">
+              {platform.priceBands
+                ? "A Shopee não separa a comissão por categoria: a taxa depende do preço do item."
+                : "A comissão não é publicada por categoria oficialmente — usamos a taxa padrão e o teto da faixa."}
+            </p>
+          )}
         </div>
 
         {platform.premium ? (
@@ -285,8 +294,16 @@ export default function Calculator() {
               ) : null}
               {isPremiumActive ? (
                 <p className="text-xs text-ink-faint pt-1">
-                  * Não inclui a mensalidade de {formatBRL(platform.premium!.monthlyCost)} do plano Premium.
+                  * Anúncio Premium do Mercado Livre: comissão de 15% a 19%
+                  conforme a categoria (aqui, 19%). Não é um plano mensal.
                 </p>
+              ) : null}
+              {result.notes.length > 0 ? (
+                <ul className="text-xs text-amber-800 bg-amber-50 rounded-md px-3 py-2 mt-2 space-y-1 list-disc pl-6">
+                  {result.notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
               ) : null}
             </dl>
           ) : (
@@ -313,10 +330,10 @@ export default function Calculator() {
 
         {result ? (
           <a
-            href="#pro"
+            href="/planos"
             className="block mt-5 text-center text-sm font-semibold text-brand-700 hover:text-brand-900 transition-colors"
           >
-            Quer comparar as 4 plataformas de uma vez? Conheça o Modo Pro ↓
+            Quer comparar as 4 plataformas de uma vez? Conheça o ResolveKit Pro — R$19,90/mês →
           </a>
         ) : null}
       </div>

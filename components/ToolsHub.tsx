@@ -7,7 +7,7 @@ const TOOLS: Tool[] = [
     name: "Calculadora de Taxas",
     tagline:
       "Taxas e lucro real no Shopee, Mercado Livre, Amazon e Magalu.",
-    price: "Grátis · Pro R$39,90",
+    price: "Grátis · Pro R$19,90/mês",
     icon: "🧮",
     href: "/marketplace",
   },

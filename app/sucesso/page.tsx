@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { isSessionPaid } from "@/lib/pro";
 
 export const metadata: Metadata = {
-  title: "Pagamento confirmado — Modo Pro | Calcula Taxas",
+  title: "Pagamento confirmado — ResolveKit Pro",
   robots: { index: false },
 };
 
@@ -25,17 +25,21 @@ export default async function SucessoPage({
             Pagamento confirmado!
           </h1>
           <p className="text-ink-soft leading-relaxed mb-8">
-            O Modo Pro está liberado. Guarde o link abaixo — ele é o seu acesso
-            às ferramentas Pro e à planilha de análise.
+            O ResolveKit Pro está liberado. Também enviamos este link de acesso
+            para o seu e-mail, e ele fica salvo em Minhas compras — você não
+            depende de guardar esta página.
           </p>
           <a
             href={`/pro?session_id=${encodeURIComponent(sessionId!)}`}
             className="inline-block rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-bold px-8 py-3.5 no-underline transition-colors"
           >
-            Abrir o Modo Pro →
+            Abrir o ResolveKit Pro →
           </a>
           <p className="text-xs text-ink-faint mt-6">
-            Dica: salve esta página nos favoritos para voltar quando quiser.
+            O acesso vale enquanto a assinatura estiver ativa.{" "}
+            <a href="/conta" className="font-semibold underline underline-offset-2 hover:text-ink">
+              Ver minhas compras
+            </a>
           </p>
         </>
       ) : (
@@ -44,17 +48,18 @@ export default async function SucessoPage({
             ⏳
           </p>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-brand-950 mb-3">
-            Não encontramos seu pagamento
+            Não encontramos uma assinatura ativa
           </h1>
           <p className="text-ink-soft leading-relaxed mb-8">
             Se você acabou de pagar, aguarde alguns segundos e recarregue esta
-            página. Se o problema continuar, tente novamente pelo botão abaixo.
+            página. Se a assinatura estiver cancelada ou com pagamento em
+            atraso, o acesso fica suspenso até a regularização.
           </p>
           <a
-            href="/#pro"
+            href="/planos"
             className="inline-block rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-bold px-8 py-3.5 no-underline transition-colors"
           >
-            Voltar ao Modo Pro
+            Ver os planos
           </a>
         </>
       )}
