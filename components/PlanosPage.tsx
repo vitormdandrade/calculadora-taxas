@@ -37,8 +37,8 @@ export default function PlanosPage() {
           Todas as ferramentas. Um preço justo.
         </h1>
         <p className="mt-4 text-lg text-ink-soft max-w-[42ch] mx-auto leading-relaxed">
-          Acesso ilimitado a todas as ferramentas, cálculos em lote, exportação
-          de planilhas e muito mais.
+          Cálculo em lote por CSV, comparação das 4 plataformas, exportação da
+          planilha e preço de equilíbrio. Um plano, sem pacote escondido.
         </p>
       </section>
 
@@ -75,12 +75,11 @@ export default function PlanosPage() {
             </p>
             <p className="text-sm text-ink-faint mt-1">por mês · cancele quando quiser</p>
             <ul className="mt-6 space-y-3 text-sm text-ink-soft flex-grow">
-              <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Todas as ferramentas ilimitadas</li>
               <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Cálculo em lote via CSV</li>
-              <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Comparação lado a lado</li>
-              <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Planilhas exportáveis</li>
-              <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Contratos personalizados</li>
-              <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Suporte prioritário</li>
+              <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Comparação das 4 plataformas</li>
+              <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Exportação da planilha</li>
+              <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Preço de equilíbrio</li>
+              <li className="flex gap-2"><span className="text-brand-600 font-bold">✓</span> Acesso liberado enquanto a assinatura estiver ativa</li>
             </ul>
             <button
               onClick={() => subscribe("monthly")}
@@ -105,11 +104,11 @@ export default function PlanosPage() {
             </p>
             <ul className="mt-6 space-y-3 text-sm text-brand-100/80 flex-grow">
               <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> Tudo do plano mensal</li>
-              <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> 2 meses grátis por ano</li>
-              <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> Acesso antecipado a novas ferramentas</li>
+              <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> Economia de R$88,90 no ano (37%)</li>
               <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> Cálculo em lote via CSV</li>
-              <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> Planilhas exportáveis</li>
-              <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> Suporte prioritário</li>
+              <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> Comparação das 4 plataformas</li>
+              <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> Exportação da planilha e preço de equilíbrio</li>
+              <li className="flex gap-2"><span className="text-brand-300 font-bold">✓</span> Acesso liberado enquanto a assinatura estiver ativa</li>
             </ul>
             <button
               onClick={() => subscribe("yearly")}
@@ -122,7 +121,13 @@ export default function PlanosPage() {
         </div>
 
         <p className="text-xs text-ink-faint text-center mt-6">
-          Pagamento processado com segurança pela Stripe. Cancele a qualquer momento.
+          Pagamento processado com segurança pela Stripe. Cancele a qualquer
+          momento. Enviamos o seu link de acesso por e-mail após a compra, e ele
+          fica disponível em{" "}
+          <a href="/conta" className="font-semibold underline underline-offset-2 hover:text-ink">
+            Minhas compras
+          </a>
+          . O acesso vale enquanto a assinatura estiver ativa.
         </p>
       </section>
     </>

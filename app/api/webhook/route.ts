@@ -23,6 +23,28 @@ function deliverableHtmlContent(productName: string, link: string): string {
   `;
 }
 
+/** PT-BR email body for ResolveKit Pro: the access link + how it stays valid. */
+function proHtmlContent(link: string, plan: string | null | undefined): string {
+  const planLabel =
+    plan === "yearly" ? "Plano anual (R$149,90/ano)" : "Plano mensal (R$19,90/mês)";
+  return `
+  <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0f172a;">
+    <h2 style="margin:0 0 16px;">Seu ResolveKit Pro está liberado ✅</h2>
+    <p>Olá! Confirmamos o seu pagamento — ${planLabel} — e o acesso às ferramentas Pro já está ativo.</p>
+    <p style="margin:24px 0;">
+      <a href="${link}" style="background:#0f172a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">Abrir o ResolveKit Pro</a>
+    </p>
+    <p style="font-size:14px;color:#64748b;">
+      Guarde este e-mail: o link é o seu acesso e continua valendo enquanto a assinatura estiver ativa.
+      Se a assinatura for cancelada ou o pagamento atrasar, o acesso é suspenso até a regularização.
+      Você também pode abrir o link em Minhas compras (https://resolvekit.com.br/conta).
+    </p>
+    <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
+    <p style="font-size:12px;color:#94a3b8;">ResolveKit — Gerado automaticamente. Não responda a este e-mail.</p>
+  </div>
+  `;
+}
+
 export async function POST(req: Request) {
   const signature = req.headers.get("stripe-signature");
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -51,9 +73,68 @@ export async function POST(req: Request) {
       const mode = session.mode;
 
       if (mode === "subscription") {
-        console.log(
-          `[webhook] Subscription started: session=${session.id} plan=${session.metadata?.plan} customer=${session.customer}`
-        );
+        // ResolveKit Pro: persist the purchase for /conta and email the access
+        // link, exactly like the document products. The link is the Checkout
+        // Session id, which lib/pro re-validates against the subscription
+        // status on every request. Never throws — the webhook must return 200.
+        try {
+          const email =
+            session.metadata?.email ?? session.customer_details?.email ?? null;
+          const plan = session.metadata?.plan ?? null;
+
+          if (!email) {
+            console.log(
+              `[webhook] subscription completed: no email — skipping persistence+delivery (session=${session.id})`
+            );
+            break;
+          }
+
+          try {
+            await getServiceClient()
+              .from("purchases")
+              .upsert(
+                {
+                  payment_intent_id: session.id,
+                  email,
+                  product: session.metadata?.product ?? "resolvekit-pro",
+                  amount_cents: session.amount_total ?? null,
+                },
+                { onConflict: "payment_intent_id", ignoreDuplicates: true }
+              );
+          } catch (err) {
+            console.error(
+              `[webhook] Purchase upsert failed (non-fatal): session=${session.id}`,
+              err
+            );
+          }
+
+          const origin =
+            process.env.NEXT_PUBLIC_SITE_URL ?? "https://resolvekit.com.br";
+          const link = `${origin}/pro?session_id=${session.id}`;
+
+          const sent = await sendDeliverableEmail({
+            to: email,
+            productName: "ResolveKit Pro — Calculadora de Taxas",
+            link,
+            subject: "Seu acesso ao ResolveKit Pro — ResolveKit",
+            htmlContent: proHtmlContent(link, plan),
+          });
+
+          if (sent) {
+            console.log(
+              `[webhook] Pro access email sent: session=${session.id} plan=${plan} to=${email}`
+            );
+          } else {
+            console.error(
+              `[webhook] Pro access email FAILED: session=${session.id} plan=${plan} to=${email}`
+            );
+          }
+        } catch (err) {
+          console.error(
+            "[webhook] subscription completion handling error",
+            err
+          );
+        }
       } else if (mode === "payment") {
         // Redirect-mode purchases (Modo Pro via CheckoutButton, legacy flows):
         // persist the purchase in Supabase (/conta) and email the deliverable
